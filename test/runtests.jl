@@ -8,10 +8,24 @@ using Test, BFloat16s, Printf, Random
     @test Base.exponent_bits(BFloat16) == 8
     @test Base.significand_bits(BFloat16) == 7
     @test precision(BFloat16) == 8
+    @test precision(BFloat16(1)) == 8
+    @test precision(BFloat16; base=2) == 8
+    @test precision(BFloat16; base=10) == 2
+    @test_throws DomainError precision(BFloat16; base=1)
     @test Base.uinttype(BFloat16) == UInt16
 
     @test typemin(BFloat16) == -BFloat16s.InfB16
     @test typemax(BFloat16) == BFloat16s.InfB16
+end
+
+@testset "Rational and BigInt" begin
+    # used to overflow the stack (#138)
+    @test Rational{BigInt}(BFloat16(1.0)) == 1
+    for x in (BFloat16(-0.3), floatmax(BFloat16), nextfloat(BFloat16(0)), floatmin(BFloat16))
+        @test Rational{BigInt}(x) == Rational{BigInt}(Float32(x))
+    end
+    @test BigInt(BFloat16(-256)) == -256
+    @test_throws InexactError BigInt(BFloat16(1.5))
 end
 
 @testset "comparisons" begin

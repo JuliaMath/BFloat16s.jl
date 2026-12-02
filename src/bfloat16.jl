@@ -106,18 +106,28 @@ function Base.frexp(x::BFloat16)
    (fr, xp)
 end
 
+# Scaling in Float32 is exact here: Float32 has the same exponent range and more precision, and
+# a result that is inexact in Float32 is far below half the smallest BFloat16 subnormal.
+# (`fr * BFloat16(2)^xp` overflowed or underflowed the power of two for large `xp`.)
 function Base.ldexp(fr::BFloat16, xp::Integer)
-   fr * BFloat16(2)^(xp)
+   BFloat16(ldexp(Float32(fr), xp))
 end
 
 function Base.rem(x::BFloat16, ::Type{T}) where {T<:Integer}
     T(trunc(x))
 end
 
+Base.BigInt(x::BFloat16) = BigInt(Float32(x))
+
 iszero(x::BFloat16) = reinterpret(Unsigned, x) & ~sign_mask(BFloat16) == 0x0000
 isfinite(x::BFloat16) = (reinterpret(Unsigned,x) & exponent_mask(BFloat16)) != exponent_mask(BFloat16)
 isnan(x::BFloat16) = (reinterpret(Unsigned,x) & ~sign_mask(BFloat16)) > exponent_mask(BFloat16)
-precision(::Type{BFloat16}) = 8
+# Base's generic keyword method relies on an internal hook (`_precision`/`_precision_with_base_2`)
+# that is not defined for BFloat16, so define the keyword method itself.
+function precision(::Type{BFloat16}; base::Integer=2)
+    base > 1 || throw(DomainError(base, "`base` cannot be less than 2."))
+    return base == 2 ? 8 : floor(Int, 8 / log2(base))
+end
 eps(::Type{BFloat16}) = Base.bitcast(BFloat16, 0x3c00)
 
 ## Rounding ##

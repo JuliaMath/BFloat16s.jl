@@ -41,4 +41,11 @@ end
     @test xp == -2
     @test fr == BFloat16(0.94140625)
     @test ldexp(fr, xp) == invphi3
+
+    # the power of two must not overflow or underflow on its own
+    @test ldexp(BFloat16(0.5), 128) == BFloat16(2.0^127)
+    @test ldexp(BFloat16(2.0^100), -200) == BFloat16(2.0^-100)
+    @test ldexp(nextfloat(BFloat16(0)), 140) == BFloat16(2.0^7)
+    @test ldexp(BFloat16(1), -134) == 0
+    @test ldexp(BFloat16(1.5), -134) == nextfloat(BFloat16(0))
 end
