@@ -362,8 +362,10 @@ end
 for Ti in (Int8, Int16, Int32, Int64, Int128, UInt8, UInt16, UInt32, UInt64, UInt128)
     if Ti <: Unsigned || sizeof(Ti) < 2
         # Here `BFloat16(typemin(Ti))-1` is exact, so we can compare the lower-bound
-        # directly. `BFloat16(typemax(Ti))+1` is either always exactly representable, or
-        # rounded to `Inf` (e.g. when `Ti==UInt128 && BFloat16==Float32`).
+        # directly. `typemax(Ti)+1` is either exactly representable, or rounds to `Inf`
+        # (for `UInt128`), so we compare against that exclusive upper bound.
+        # `BFloat16(typemax(Ti))` itself can round up to it (for `UInt16`, `UInt32`
+        # and `UInt64`), so `x <= BFloat16(typemax(Ti))` would accept out-of-range values.
         @eval begin
             function Base.trunc(::Type{$Ti}, x::BFloat16)
                 if $(BFloat16(typemin(Ti))-one(BFloat16)) < x < $(BFloat16(typemax(Ti))+one(BFloat16))
@@ -373,7 +375,7 @@ for Ti in (Int8, Int16, Int32, Int64, Int128, UInt8, UInt16, UInt32, UInt64, UIn
                 end
             end
             function (::Type{$Ti})(x::BFloat16)
-                if ($(BFloat16(typemin(Ti))) <= x <= $(BFloat16(typemax(Ti)))) && isinteger(x)
+                if ($(BFloat16(typemin(Ti))) <= x < $(BFloat16(typemax(Ti))+one(BFloat16))) && isinteger(x)
                     return Base.unsafe_trunc($Ti,x)
                 else
                     throw(InexactError($(Expr(:quote,Ti.name.name)), $Ti, x))
