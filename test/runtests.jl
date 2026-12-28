@@ -172,6 +172,25 @@ end
     @test_throws InexactError trunc(UInt16, typemax(BFloat16))
 end
 
+@testset "integer conversion near the bounds" begin
+    # Every BFloat16 is exact in Float32, so the reference is what converting `Float32(x)`
+    # should give. It is computed with BigInt, because before Julia 1.10.1, conversions from
+    # Float32 had the same bug (e.g. `UInt32(2f0^32)` did not throw).
+    outcome(f, x) = try f(x) catch e; e isa InexactError ? InexactError : rethrow() end
+    @testset "$Ti" for Ti in (Int8, Int16, Int32, Int64, Int128,
+                              UInt8, UInt16, UInt32, UInt64, UInt128)
+        xs = [nextfloat(BFloat16(b), i) for b in (typemin(Ti), zero(Ti), typemax(Ti)) for i in -3:3]
+        append!(xs, BFloat16[-0.0, 0.5, -0.5, 1.5, -1.5, -1, Inf, -Inf, NaN])
+        for x in xs
+            xf = Float32(x)
+            y = isfinite(xf) ? trunc(BigInt, xf) : nothing
+            inrange = y !== nothing && typemin(Ti) <= y <= typemax(Ti)
+            @test outcome(x -> trunc(Ti, x), x) === (inrange ? Ti(y) : InexactError)
+            @test outcome(Ti, x) === (inrange && isinteger(xf) ? Ti(y) : InexactError)
+        end
+    end
+end
+
 @testset "control flow" begin
     # On i686, the 64-bit atomic expands to a loop. Native bfloat values carried
     # across its basic blocks can lose their sign, even without coverage.
